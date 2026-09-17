@@ -1,0 +1,27 @@
+{
+  "dataset": "shayanfazeli/heartbeat — versão 1",
+  "regra_binaria": "0 = normal; 1, 2, 3 ou 4 = anormal",
+  "imagem": "32x32 em tons de cinza",
+  "amostras_treino": 16000,
+  "amostras_validacao": 4000,
+  "amostras_teste": 21892,
+  "epocas_executadas": 14,
+  "limiar": 0.5,
+  "matriz_confusao": [
+    [
+      17353,
+      765
+    ],
+    [
+      240,
+      3534
+    ]
+  ],
+  "acuracia": 0.9540928192947196,
+  "acuracia_balanceada": 0.947091895893218,
+  "precisao_anormal": 0.8220516399162596,
+  "recall_anormal": 0.9364069952305246,
+  "f1_anormal": 0.8755109624674842,
+  "auc_roc": 0.9860988799621487,
+  "baseline_majoritario": 0.8276082587246483
+}

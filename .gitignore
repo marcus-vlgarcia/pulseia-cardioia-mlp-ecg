@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+.ipynb_checkpoints/
+
+# A base completa tem centenas de MB e deve ser baixada da fonte pública.
+data/*.csv
+data/*.zip
+
+# Artefatos pesados gerados durante o treinamento.
+outputs/*.keras
