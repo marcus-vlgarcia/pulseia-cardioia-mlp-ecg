@@ -7,6 +7,19 @@
   "amostras_teste": 21892,
   "epocas_executadas": 14,
   "limiar": 0.5,
+  "melhor_epoca": 11,
+  "versoes": {
+    "python": "3.13.2",
+    "tensorflow": "2.20.0",
+    "keras": "3.15.1",
+    "numpy": "2.3.3",
+    "pandas": "2.3.2"
+  },
+  "auditoria_sinais": {
+    "duplicatas_treino": 0,
+    "duplicatas_teste": 0,
+    "teste_presente_no_treino": 0
+  },
   "matriz_confusao": [
     [
       17353,
