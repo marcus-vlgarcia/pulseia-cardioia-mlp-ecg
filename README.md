@@ -26,7 +26,7 @@ validado para atendimento clínico.
 | Avaliação | Acurácia, acurácia balanceada, precisão, recall, F1, AUC e matriz de confusão |
 | Exemplos de imagens | [`assets/exemplos`](assets/exemplos) |
 | Resultados reproduzidos | [`outputs`](outputs) |
-| Vídeo de demonstração | Publicação não listada no YouTube pendente |
+| Vídeo de demonstração | [Assistir no YouTube](https://youtu.be/h6dIgo3ToJQ) |
 
 ## Grupo - PulseIA
 
@@ -237,10 +237,7 @@ baixa da página pública indicada no enunciado.
 
 ## 🎥 Vídeo de demonstração
 
-**Pendente para a entrega:** publicar o vídeo no YouTube como **não listado** e
-substituir o campo abaixo pelo endereço final.
-
-**Link do vídeo:** pendente.
+[Assista ao vídeo de demonstração do CardioIA — Ir Além 2](https://youtu.be/h6dIgo3ToJQ).
 
 ## ⚠️ Limitações e uso responsável
 
