@@ -1,0 +1,21 @@
+{
+  "seed": 42,
+  "train_size": 16000,
+  "validation_size": 4000,
+  "test_size": 21892,
+  "epochs": 16,
+  "accuracy": 0.9596656312808332,
+  "balanced_accuracy": 0.9552835872566656,
+  "f1_abnormal": 0.8902150938704464,
+  "roc_auc": 0.9878789874398725,
+  "confusion_matrix_normal_abnormal": [
+    [
+      17429,
+      689
+    ],
+    [
+      194,
+      3580
+    ]
+  ]
+}

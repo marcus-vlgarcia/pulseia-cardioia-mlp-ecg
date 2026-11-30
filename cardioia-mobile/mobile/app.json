@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "CardioIA ECG",
+    "slug": "cardioia-ecg",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      ["expo-image-picker", { "photosPermission": "Selecione um traçado de ECG para a demonstração.", "cameraPermission": false, "microphonePermission": false }]
+    ],
+    "android": { "package": "br.com.pulseia.cardioia" },
+    "ios": { "bundleIdentifier": "br.com.pulseia.cardioia" }
+  }
+}
