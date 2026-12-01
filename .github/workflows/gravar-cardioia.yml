@@ -1,0 +1,70 @@
+name: Gravar demonstração CardioIA
+on:
+  workflow_dispatch:
+  push:
+    branches: [ir-alem-2-mobile]
+    paths: [.github/workflows/gravar-cardioia.yml]
+permissions:
+  contents: read
+jobs:
+  gravar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Preparar API e interface
+        working-directory: cardioia-mobile
+        run: |
+          python -m pip install -r backend/requirements.txt
+          cd mobile
+          npm install --no-audit --no-fund
+          npx expo export --platform web
+      - name: Gravar interação no navegador
+        working-directory: cardioia-mobile
+        run: |
+          node backend/server.mjs > /tmp/api.log 2>&1 &
+          python -m http.server 8081 --directory mobile/dist > /tmp/web.log 2>&1 &
+          for i in {1..90}; do curl -fsS localhost:8000/health && break || sleep 2; done
+          mkdir -p /tmp/cardioia-player
+          npm install --prefix /tmp/cardioia-player playwright
+          /tmp/cardioia-player/node_modules/.bin/playwright install --with-deps chromium
+          node <<'JS'
+          const { chromium } = require('/tmp/cardioia-player/node_modules/playwright');
+          (async () => {
+            const browser = await chromium.launch();
+            try {
+              const context = await browser.newContext({viewport:{width:480,height:900},recordVideo:{dir:'/tmp/cardioia-player',size:{width:480,height:900}}});
+              const page = await context.newPage();
+              await page.goto('http://localhost:8081');
+              await page.getByText('Imagem do batimento',{exact:true}).waitFor();
+              await page.waitForTimeout(2500);
+              for (const [sample,label] of [['normal','Normal'],['anormal','Anormal']]) {
+                const button = page.getByRole('button',{name:'Escolher imagem'});
+                await button.scrollIntoViewIfNeeded();
+                const chooser = page.waitForEvent('filechooser');
+                await button.click();
+                await (await chooser).setFiles('mobile/assets/ecg-'+sample+'.png');
+                await page.getByText('ecg-'+sample+'.png',{exact:true}).waitFor();
+                await page.waitForTimeout(2300);
+                await page.getByRole('button',{name:'Classificar imagem'}).click();
+                await page.getByRole('heading',{name:label,exact:true}).waitFor();
+                await page.waitForTimeout(5500);
+              }
+              const video = page.video();
+              await context.close();
+              await video.saveAs('/tmp/CardioIA.webm');
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+          ffmpeg -y -i /tmp/CardioIA.webm -c:v libx264 -pix_fmt yuv420p -movflags +faststart /tmp/CardioIA.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CardioIA-demonstracao
+          path: /tmp/CardioIA.mp4
