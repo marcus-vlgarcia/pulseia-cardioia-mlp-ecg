@@ -139,7 +139,7 @@ function Classifier() {
               )}
             </View>
             <Button onPress={pickImage} disabled={Boolean(busy)}>Escolher imagem</Button>
-            <Text style={styles.hint}>PNG, JPEG ou WebP · até 5 MB</Text>
+            <Text style={styles.hint}>Um batimento com traçado escuro e fundo claro. PNG, JPEG ou WebP · até 5 MB.</Text>
             <View style={styles.sampleRow}>
               <Button onPress={() => loadExample('normal')} disabled={Boolean(busy)}>Exemplo normal</Button>
               <Button onPress={() => loadExample('anormal')} disabled={Boolean(busy)}>Exemplo anormal</Button>

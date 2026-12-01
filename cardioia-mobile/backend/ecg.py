@@ -30,4 +30,19 @@ def decode_image(data):
             raise ValueError("A imagem ultrapassa o limite de 12 megapixels.")
         rgb = ImageOps.exif_transpose(image).convert("RGBA")
         background = Image.new("RGBA", rgb.size, "white")
-        return model_pixels(Image.alpha_composite(background, rgb))
+        grayscale = Image.alpha_composite(background, rgb).convert("L")
+
+    darkest, lightest = grayscale.getextrema()
+    if lightest < 180 or lightest - darkest < 40:
+        raise ValueError("Envie um traçado escuro e visível sobre fundo claro.")
+
+    # Exclui o fundo antes de redimensionar, inclusive margens assimétricas.
+    trace_mask = grayscale.point([255 if value < lightest - 20 else 0 for value in range(256)])
+    bounds = trace_mask.getbbox()
+    left, top, right, bottom = bounds
+    if right - left < 2 or bottom - top < 2:
+        raise ValueError("Envie a imagem de um batimento completo.")
+
+    # Amostrar novamente sem suavizar preserva o traçado rasterizado da CNN.
+    cropped = grayscale.crop(bounds).resize(SIZE, Image.Resampling.NEAREST)
+    return model_pixels(cropped)

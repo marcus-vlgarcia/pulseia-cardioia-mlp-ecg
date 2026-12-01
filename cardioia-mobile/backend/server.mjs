@@ -9,14 +9,9 @@ const MAX_BYTES = 7 * 1024 * 1024
 const examples = new Set(['normal', 'anormal'])
 
 export function startModel() {
-  const worker = spawn(process.env.PYTHON || 'python3', [
-    fileURLToPath(new URL('./infer.py', import.meta.url)),
-  ], {
-    stdio: ['pipe', 'pipe', 'inherit'],
-    env: { ...process.env, TF_CPP_MIN_LOG_LEVEL: '2' },
-  })
-  const output = createInterface({ input: worker.stdout })
   const pending = []
+  let worker
+  let stopped = false
   let ready = false
 
   function unavailable() {
@@ -27,30 +22,66 @@ export function startModel() {
     }
   }
 
-  worker.on('error', (error) => {
-    console.error(error.message)
-    unavailable()
-  })
-  worker.on('close', unavailable)
-  worker.stdin.on('error', unavailable)
-  output.on('line', (line) => {
-    const result = JSON.parse(line)
-    if (result.ready) {
-      ready = true
-      return
-    }
-    const request = pending.shift()
-    if (request) {
-      clearTimeout(request.timer)
-      request.resolve(result)
-    }
-  })
+  function launch() {
+    const child = spawn(process.env.PYTHON || 'python3', [
+      fileURLToPath(new URL('./infer.py', import.meta.url)),
+    ], {
+      stdio: ['pipe', 'pipe', 'inherit'],
+      env: { ...process.env, TF_CPP_MIN_LOG_LEVEL: '2' },
+    })
+    worker = child
+    let loaded = false
 
+    child.on('error', (error) => console.error(error.message))
+    child.stdin.on('error', (error) => {
+      console.error(error.message)
+      child.kill()
+    })
+    child.on('close', () => {
+      unavailable()
+      if (stopped) return
+      if (loaded) {
+        console.error('Processo de inferência encerrado. Recarregando a CNN.')
+        launch()
+      } else {
+        console.error('Falha ao carregar a CNN. Confira o ambiente Python e reinicie a API.')
+      }
+    })
+
+    const output = createInterface({ input: child.stdout })
+    output.on('line', (line) => {
+      let result
+      try {
+        result = JSON.parse(line)
+      } catch {
+        console.error('Resposta inválida do processo de inferência.')
+        child.kill()
+        return
+      }
+      if (result?.ready) {
+        loaded = true
+        ready = !stopped
+        return
+      }
+      const request = pending.shift()
+      if (request) {
+        clearTimeout(request.timer)
+        request.resolve(result)
+      }
+    })
+  }
+
+  launch()
   return {
     ready: () => ready,
-    close: () => worker.kill(),
+    close: () => {
+      stopped = true
+      unavailable()
+      worker.kill()
+    },
     predict: (image) => {
-      if (!ready || pending.length >= 4) return Promise.resolve(null)
+      if (!ready) return Promise.resolve(null)
+      if (pending.length >= 4) return Promise.resolve({ busy: true })
       return new Promise((resolve) => {
         const timer = setTimeout(() => {
           unavailable()
@@ -105,7 +136,8 @@ export async function handle(request, model) {
     const upload = await readImage(request)
     if (upload.error) return [upload.status, { error: upload.error }]
     const result = await model.predict(upload.image)
-    if (!result) return [503, { error: 'CNN indisponível. Confira o servidor e tente de novo.' }]
+    if (!result) return [503, { error: 'CNN indisponível. Aguarde o carregamento ou confira o servidor.' }]
+    if (result.busy) return [503, { error: 'A API está processando outras imagens. Tente de novo em instantes.' }]
     return [result.error ? 422 : 200, result]
   }
   return [404, { error: 'Rota não encontrada.' }]
