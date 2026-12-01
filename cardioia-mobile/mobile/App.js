@@ -1,13 +1,42 @@
-import React, { useRef, useState } from 'react'
-import { ActivityIndicator, Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native'
+import React, { useEffect, useRef, useState } from 'react'
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import * as ImagePicker from 'expo-image-picker'
-import { callApi, predict } from './api'
+import { getExample, predict } from './api'
 
 const labels = { normal: 'Normal', anormal: 'Anormal' }
 const percent = (value) => (value * 100).toFixed(1).replace('.', ',') + '%'
 const ink = '#132d39'
 const teal = '#006357'
+const maxImageBytes = 5 * 1024 * 1024
+const imageSizeError = 'Selecione uma imagem de até 5 MB.'
+
+function pickerImage(selection) {
+  if (!selection || selection.canceled) return null
+  const asset = selection.assets?.[0]
+  if (!asset?.base64) throw new Error('Não foi possível ler a imagem selecionada.')
+  const padding = asset.base64.endsWith('==') ? 2 : Number(asset.base64.endsWith('='))
+  if (asset.base64.length * 3 / 4 - padding > maxImageBytes) throw new Error(imageSizeError)
+  return { name: asset.fileName || 'Imagem selecionada', uri: asset.uri, image: asset.base64 }
+}
+
+function readBrowserImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    const unreadable = () => reject(new Error('Não foi possível ler a imagem selecionada.'))
+    reader.onerror = unreadable
+    reader.onabort = unreadable
+    reader.onload = () => {
+      const uri = reader.result
+      if (typeof uri !== 'string') {
+        unreadable()
+        return
+      }
+      resolve({ name: file.name, uri, image: uri.slice(uri.indexOf(',') + 1) })
+    }
+    reader.readAsDataURL(file)
+  })
+}
 
 function Button({ children, onPress, disabled, primary = false }) {
   return (
@@ -52,10 +81,25 @@ function Result({ result, onLayout }) {
 
 function Classifier() {
   const scroll = useRef(null)
+  const webPicker = useRef(null)
   const [selected, setSelected] = useState(null)
   const [result, setResult] = useState(null)
-  const [busy, setBusy] = useState(null)
+  const [busy, setBusy] = useState(Platform.OS === 'android' ? 'select' : null)
   const [error, setError] = useState(null)
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return
+    let active = true
+    ImagePicker.getPendingResultAsync()
+      .then((selection) => {
+        if (!active) return
+        const image = pickerImage(selection)
+        if (image) setSelected(image)
+      })
+      .catch((failure) => { if (active) setError(failure.message) })
+      .finally(() => { if (active) setBusy(null) })
+    return () => { active = false }
+  }, [])
 
   function select(file) {
     setSelected(file)
@@ -63,6 +107,10 @@ function Classifier() {
   }
 
   async function pickImage() {
+    if (Platform.OS === 'web') {
+      webPicker.current?.click()
+      return
+    }
     setBusy('select')
     setError(null)
     try {
@@ -71,13 +119,27 @@ function Classifier() {
         base64: true,
         quality: 1,
       })
-      if (selection.canceled) return
-      const asset = selection.assets[0]
-      if (!asset.base64) throw new Error('Não foi possível ler a imagem selecionada.')
-      if (asset.base64.length > Math.ceil(5 * 1024 * 1024 / 3) * 4) {
-        throw new Error('Selecione uma imagem de até 5 MB.')
-      }
-      select({ name: asset.fileName || 'Imagem selecionada', uri: asset.uri, image: asset.base64 })
+      const image = pickerImage(selection)
+      if (image) select(image)
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function onBrowserFileChange(event) {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (!file) return
+    setError(null)
+    if (file.size > maxImageBytes) {
+      setError(imageSizeError)
+      return
+    }
+    setBusy('select')
+    try {
+      select(await readBrowserImage(file))
     } catch (failure) {
       setError(failure.message)
     } finally {
@@ -89,8 +151,7 @@ function Classifier() {
     setBusy('select')
     setError(null)
     try {
-      const sample = await callApi('/examples/' + id)
-      select({ ...sample, uri: 'data:image/png;base64,' + sample.image })
+      select(await getExample(id))
     } catch (failure) {
       setError(failure.message)
     } finally {
@@ -139,6 +200,10 @@ function Classifier() {
               )}
             </View>
             <Button onPress={pickImage} disabled={Boolean(busy)}>Escolher imagem</Button>
+            {Platform.OS === 'web' && (
+              <input ref={webPicker} type="file" accept=".png,.jpg,.jpeg,.webp"
+                hidden disabled={Boolean(busy)} onChange={onBrowserFileChange} />
+            )}
             <Text style={styles.hint}>Um batimento com traçado escuro e fundo claro. PNG, JPEG ou WebP · até 5 MB.</Text>
             <View style={styles.sampleRow}>
               <Button onPress={() => loadExample('normal')} disabled={Boolean(busy)}>Exemplo normal</Button>
